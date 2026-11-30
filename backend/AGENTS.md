@@ -13,9 +13,10 @@ Source of truth: `../docs/build-contract.md` (names, shapes, codes) and `../docs
   `STAFF_DEMO_TOKEN`, `PORT` (4000), `FRONTEND_ORIGIN`, `UPLOAD_DIR` (./uploads), `MAX_UPLOAD_MB` (5).
 - Storage is PostgreSQL only (Supabase): `src/repo/pgRepo.js` is the only repository. No in-memory repo.
 - SQL: parameterised queries only. `db/schema.sql` must stay idempotent and keep RLS enabled on every table.
-- Tests use `TEST_DATABASE_URL` (a separate Supabase project), never `DATABASE_URL`; they refuse to run if it is
-  missing or the same database. Each DB test file applies the schema, TRUNCATEs all tables and seeds
-  (`tests/helpers/db.js`). Jest runs `--runInBand`.
+- DB tests (`tests/db/`) use `TEST_DATABASE_URL` (a separate Supabase project), never `DATABASE_URL`; they refuse
+  to run if it is missing or the same database. Each DB test file applies the schema, TRUNCATEs all tables and
+  seeds (`tests/helpers/db.js`). Unit tests (`tests/unit/`) must not touch a database. Jest runs `--runInBand`.
+- Order rows by the `seq` identity column, never by timestamps alone.
 - Rules (`src/rules/`) are pure functions: no DB, no AI, no clock (`now` is passed in).
 - The AI package (`../ai`) is loaded only through `src/services/aiClient.js`; the backend must keep working when it is missing.
 - Never return or log full ID numbers in review responses: PAN, Aadhaar and account numbers are masked.
@@ -43,8 +44,11 @@ backend/
     validation/            schemas.js (zod strict request schemas), aiSchemas.js (AI output shapes), dates.js
     rules/index.js         runRules(input, { now, detectSuspiciousInput }) -> rule_results (pure)
     repo/                  index.js (createRepo, applySchema, seed data), pool.js (pg Pool, SSL), pgRepo.js
-    services/              aiClient.js, onboarding.js, review.js, uploads.js, masking.js
+    services/              aiClient.js (load + guard the ai package), onboarding.js (submit flow), review.js,
+                           uploads.js, fileType.js (magic bytes), masking.js, text.js
     routes/                health.js, uploads.js, applications.js, review.js
-  tests/                   Jest + Supertest (TEST_DATABASE_URL, fake AI, fixed date 2026-11-30)
-    helpers/               dbGuard.js, globalSetup.js, db.js, testApp.js, fakeAi.js, cases.js
+  tests/                   Jest + Supertest (fake AI, fixed date 2026-11-30, temp UPLOAD_DIR)
+    unit/                  no database: run with `npm run test:unit`, no TEST_DATABASE_URL needed
+    db/                    API + repo tests against TEST_DATABASE_URL (`npm run test:db`)
+    helpers/               dbGuard.js, db.js, testApp.js, fakeAi.js, cases.js
 ```
