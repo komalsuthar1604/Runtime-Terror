@@ -10,9 +10,9 @@ staff member makes every decision. **Synthetic data only.**
 
 | Name | GitHub | Role |
 | --- | --- | --- |
-| Himanshu Jain | [HimanshuJain-2004](https://github.com/HimanshuJain-2004) | TODO: role |
-| Parth Sharma | [Mercy03-sb](https://github.com/Mercy03-sb) | TODO: role |
-| Komal | [komalsuthar1604](https://github.com/komalsuthar1604) | TODO: role |
+| Himanshu Jain | [HimanshuJain-2004](https://github.com/HimanshuJain-2004) | ai  |
+| Parth Sharma | [Mercy03-sb](https://github.com/Mercy03-sb) |  backend |
+| Komal | [komalsuthar1604](https://github.com/komalsuthar1604) | frontend |
 
 **Repository:** https://github.com/komalsuthar1604/Runtime-Terror
 
