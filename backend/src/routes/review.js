@@ -1,38 +1,51 @@
 'use strict';
 
-// MILESTONE 1 STUB — contract-shaped responses. Mounted behind staffAuth in app.js.
-const path = require('path');
+// Staff endpoints. Mounted behind staffAuth in app.js (SIMULATED access control: x-staff-token).
 const express = require('express');
-const stubs = require('../stubs/contractExamples');
+const { listCases, getCaseDetail, recordDecision } = require('../services/review');
+const { isUuid } = require('../validation/schemas');
+const { notFound } = require('../errors');
 
-const SAMPLE_FILE = path.resolve(__dirname, '../../../data/samples/documents/case01-pan.png');
+/** ASCII-only file name for the Content-Disposition header. */
+const headerFileName = (name) => String(name || 'document').replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 100);
 
-const DECISION_STATUS = {
-  APPROVE: 'APPROVED',
-  REQUEST_INFO: 'INFO_REQUESTED',
-  REJECT: 'REJECTED',
-  REACTIVATE: 'REACTIVATION_OFFERED',
-};
-
-function reviewRouter() {
+function reviewRouter(ctx) {
   const router = express.Router();
 
-  router.get('/cases', (req, res) => {
-    res.json({ cases: [stubs.caseSummary] });
+  router.get('/cases', async (req, res) => {
+    res.json(await listCases(ctx, req.query));
   });
 
-  router.get('/cases/:id', (req, res) => {
-    res.json({ ...stubs.caseDetail, id: req.params.id });
+  router.get('/cases/:id', async (req, res) => {
+    res.json(await getCaseDetail(ctx, req.params.id));
   });
 
-  router.post('/cases/:id/decision', (req, res) => {
-    const decision = req.body && req.body.decision;
-    res.json({ id: req.params.id, status: DECISION_STATUS[decision] || 'APPROVED' });
+  router.post('/cases/:id/decision', async (req, res) => {
+    res.json(await recordDecision(ctx, req.params.id, req.body));
   });
 
-  router.get('/files/:file_id', (req, res, next) => {
-    res.set('Content-Disposition', 'inline; filename="pan.png"');
-    res.sendFile(SAMPLE_FILE, { headers: { 'Content-Type': 'image/png' } }, (err) => err && next(err));
+  // Send an uploaded document to staff. Files are only reachable through this endpoint.
+  router.get('/files/:file_id', async (req, res, next) => {
+    if (!isUuid(req.params.file_id)) throw notFound('File not found.');
+    const upload = await ctx.repo.getUpload(req.params.file_id);
+    if (!upload) throw notFound('File not found.');
+
+    res.sendFile(
+      upload.storage_path,
+      {
+        root: ctx.config.uploadDir, // storage_path is a bare random file name; root blocks path traversal
+        dotfiles: 'deny',
+        headers: {
+          'Content-Type': upload.mime_type,
+          'Content-Disposition': `inline; filename="${headerFileName(upload.original_name)}"`,
+        },
+      },
+      (err) => {
+        if (!err) return;
+        if (err.code === 'ENOENT' || err.status === 404) return next(notFound('File not found.'));
+        return next(err);
+      }
+    );
   });
 
   return router;

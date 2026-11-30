@@ -55,10 +55,11 @@ function compareNames(a, b) {
   const tb = tokens(b);
   if (ta.join(' ') === tb.join(' ')) return { suggestion: 'likely_same', confidence: 'high' };
   if ([...ta].sort().join(' ') === [...tb].sort().join(' ')) return { suggestion: 'likely_same', confidence: 'high' };
-  const [shorter, longer] = ta.length <= tb.length ? [ta, tb] : [tb, ta];
-  const initialsFit = shorter.every((t) => longer.some((l) => l === t || (t.length === 1 && l.startsWith(t))));
-  if (initialsFit && shorter.length >= 2) return { suggestion: 'likely_same', confidence: 'medium' };
-  if (initialsFit) return { suggestion: 'uncertain', confidence: 'low' };
+  // Every token of `a` is a token of `b` or the initial of one ("R K Sharma" fits "Rajesh Kumar Sharma").
+  const fits = (a, b) => a.every((t) => b.some((l) => l === t || (t.length === 1 && l.startsWith(t))));
+  const fitting = fits(ta, tb) ? ta : fits(tb, ta) ? tb : null;
+  if (fitting && fitting.length >= 2) return { suggestion: 'likely_same', confidence: 'medium' };
+  if (fitting) return { suggestion: 'uncertain', confidence: 'low' };
   if (ta[0] && ta[0] === tb[0]) return { suggestion: 'possibly_same', confidence: 'medium' };
   return { suggestion: 'likely_different', confidence: 'medium' };
 }

@@ -1,7 +1,8 @@
 -- KYC onboarding prototype schema (docs/02-design.md Section 4). SYNTHETIC DATA ONLY.
 -- Idempotent: safe to re-run with `npm run db:init`.
 -- gen_random_uuid() is built into PostgreSQL 13+ (no pgcrypto needed).
--- Timestamps use clock_timestamp() (not now()) so rows inserted in one transaction keep their order.
+-- Lists are ordered by the identity column "seq" (insert order). Timestamps use clock_timestamp() (not now())
+-- so they differ within a transaction, but they can still tie at coarse clock resolution, so never sort by them alone.
 
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 
@@ -29,6 +30,7 @@ CREATE TABLE IF NOT EXISTS accounts (
 
 CREATE TABLE IF NOT EXISTS applications (
   id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  seq                 BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE,  -- insert order
   name                TEXT NOT NULL,
   dob                 DATE NOT NULL,
   address             TEXT NOT NULL,
@@ -50,6 +52,7 @@ CREATE TABLE IF NOT EXISTS applications (
 -- One row per upload. The file itself lives in UPLOAD_DIR, never in the database.
 CREATE TABLE IF NOT EXISTS uploaded_files (
   id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  seq              BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE,  -- insert order
   application_id   UUID REFERENCES applications(id) ON DELETE SET NULL,  -- null until submitted
   purpose          TEXT NOT NULL CHECK (purpose IN ('ID_DOCUMENT', 'ADDRESS_PROOF')),
   original_name    TEXT NOT NULL,
@@ -66,6 +69,7 @@ CREATE TABLE IF NOT EXISTS uploaded_files (
 -- Every AI comparison, kept separately for audit and for measuring AI accuracy.
 CREATE TABLE IF NOT EXISTS ai_results (
   id                     UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  seq                    BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE,  -- insert order
   application_id         UUID NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
   compared_with          TEXT NOT NULL CHECK (compared_with IN ('DOCUMENT', 'ADDRESS_PROOF', 'EXISTING_CUSTOMER')),
   ai_available           BOOLEAN NOT NULL,
@@ -86,6 +90,7 @@ CREATE TABLE IF NOT EXISTS ai_results (
 -- Every staff decision, including whether staff agreed with the AI.
 CREATE TABLE IF NOT EXISTS review_decisions (
   id                     UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  seq                    BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE,  -- insert order
   application_id         UUID NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
   reviewer               TEXT NOT NULL,
   decision               TEXT NOT NULL CHECK (decision IN ('APPROVE', 'REQUEST_INFO', 'REJECT', 'REACTIVATE')),

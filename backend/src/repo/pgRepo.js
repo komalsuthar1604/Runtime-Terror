@@ -160,7 +160,11 @@ function createPgRepo(db, { pool = db } = {}) {
       return mapApplication(await one('SELECT * FROM applications WHERE id = $1', [id]));
     },
 
-    async updateApplication(id, patch) {
+    /**
+     * Update allowed fields. With { whereStatus }, only updates if the status is still that value
+     * (returns null otherwise), so two concurrent requests cannot both act on the same case.
+     */
+    async updateApplication(id, patch, { whereStatus } = {}) {
       const sets = [];
       const params = [id];
       for (const [key, value] of Object.entries(patch)) {
@@ -172,7 +176,12 @@ function createPgRepo(db, { pool = db } = {}) {
       }
       if (sets.length === 0) return repo.getApplication(id);
       sets.push('updated_at = clock_timestamp()');
-      return mapApplication(await one(`UPDATE applications SET ${sets.join(', ')} WHERE id = $1 RETURNING *`, params));
+      let where = 'id = $1';
+      if (whereStatus) {
+        params.push(whereStatus);
+        where += ` AND status = $${params.length}`;
+      }
+      return mapApplication(await one(`UPDATE applications SET ${sets.join(', ')} WHERE ${where} RETURNING *`, params));
     },
 
     /** Applications with `status`, oldest first, each with its latest available AI suggestion. */
@@ -184,10 +193,10 @@ function createPgRepo(db, { pool = db } = {}) {
            LEFT JOIN LATERAL (
              SELECT suggestion, confidence FROM ai_results r
               WHERE r.application_id = a.id AND r.ai_available
-              ORDER BY r.created_at DESC, r.id DESC LIMIT 1
+              ORDER BY r.seq DESC LIMIT 1
            ) ai ON true
           WHERE a.status = $1
-          ORDER BY a.created_at ASC, a.id ASC`,
+          ORDER BY a.seq ASC`,
         [status]
       );
       return rows.map((r) => ({
@@ -232,7 +241,7 @@ function createPgRepo(db, { pool = db } = {}) {
     },
 
     async listAiResults(applicationId) {
-      const rows = await q('SELECT * FROM ai_results WHERE application_id = $1 ORDER BY created_at ASC, id ASC', [
+      const rows = await q('SELECT * FROM ai_results WHERE application_id = $1 ORDER BY seq ASC', [
         applicationId,
       ]);
       return rows.map(mapAiResult);
@@ -251,7 +260,7 @@ function createPgRepo(db, { pool = db } = {}) {
 
     async listDecisions(applicationId) {
       const rows = await q(
-        'SELECT * FROM review_decisions WHERE application_id = $1 ORDER BY created_at ASC, id ASC',
+        'SELECT * FROM review_decisions WHERE application_id = $1 ORDER BY seq ASC',
         [applicationId]
       );
       return rows.map(mapDecision);
@@ -295,7 +304,7 @@ function createPgRepo(db, { pool = db } = {}) {
 
     async listUploadsForApplication(applicationId) {
       const rows = await q(
-        'SELECT * FROM uploaded_files WHERE application_id = $1 ORDER BY created_at ASC, id ASC',
+        'SELECT * FROM uploaded_files WHERE application_id = $1 ORDER BY seq ASC',
         [applicationId]
       );
       return rows.map(mapUpload);
