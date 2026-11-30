@@ -30,3 +30,6 @@ coverage/
 .DS_Store
 Thumbs.db
 *.log
+
+# Uploaded files (never commit user uploads)
+uploads/
