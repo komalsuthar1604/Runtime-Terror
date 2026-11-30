@@ -1,26 +1,22 @@
 'use strict';
 
-// MILESTONE 1 STUB — contract-shaped responses, no validation or storage yet.
+// Customer endpoints (no login: application ids are random UUIDs).
 const express = require('express');
-const stubs = require('../stubs/contractExamples');
+const { submitApplication, getApplicationStatus, resubmitDocuments } = require('../services/onboarding');
 
-function applicationsRouter() {
+function applicationsRouter(ctx) {
   const router = express.Router();
 
-  router.post('/', (req, res) => {
-    res.status(201).json({
-      id: stubs.newId(),
-      status: 'NEEDS_REVIEW',
-      customer_message: stubs.MESSAGES.NEEDS_REVIEW,
-    });
+  router.post('/', async (req, res) => {
+    res.status(201).json(await submitApplication(ctx, req.body));
   });
 
-  router.get('/:id', (req, res) => {
-    res.json({ id: req.params.id, status: 'NEEDS_REVIEW', customer_message: stubs.MESSAGES.NEEDS_REVIEW });
+  router.get('/:id', async (req, res) => {
+    res.json(await getApplicationStatus(ctx, req.params.id));
   });
 
-  router.post('/:id/documents', (req, res) => {
-    res.json({ id: req.params.id, status: 'NEEDS_REVIEW' });
+  router.post('/:id/documents', async (req, res) => {
+    res.json(await resubmitDocuments(ctx, req.params.id, req.body));
   });
 
   return router;
