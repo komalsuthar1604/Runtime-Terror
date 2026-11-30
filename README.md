@@ -90,7 +90,7 @@ npm run dev                                                  # http://localhost:
 
 | Package | Command | What it covers |
 | --- | --- | --- |
-| backend | `cd backend; npm test` (or `npm run test:unit` / `npm run test:db`) | rules, validation, uploads, submit flow, review, repository. No setup: uses an embedded test PostgreSQL unless `TEST_DATABASE_URL` points at a separate Supabase project |
+| backend | `cd backend; npm test` (or `npm run test:unit` / `npm run test:db`) | rules, validation, uploads, submit flow, review, repository, and `tests/db/ai-integration.test.js`: every sample case through the real API with the real `ai/` package (mock mode). No setup: uses an embedded test PostgreSQL unless `TEST_DATABASE_URL` points at a separate Supabase project |
 | ai | `cd ai; npm test` · `npm run eval` | injection detection, output validation, mock comparison/extraction, timeouts and failures; eval against all sample cases |
 | frontend | `cd frontend; npm test; npm run lint; npm run build` | API client, customer form, staff decision panel, resubmit flow |
 

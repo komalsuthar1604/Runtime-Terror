@@ -154,6 +154,22 @@ describe('privacy and untrusted input', () => {
     expect(r).toMatchObject({ untrusted: true, needs_staff_review: true, confidence: 'low' });
   });
 
+  test('a model "likely_same" is overridden when pan_match is false; null pan_match is not sent', async () => {
+    gemini.generateJson.mockResolvedValue({ ok: true, data: goodComparison });
+    const input = buildCompareInput(byId('CASE-17'), data);
+    const r = await compareRecords(input);
+    expect(r).toMatchObject({ suggestion: 'likely_different', needs_staff_review: true });
+    expect(gemini.generateJson.mock.calls[0][0].contents).toContain('"pan_match": false');
+    await compareRecords(buildCompareInput(byId('CASE-16'), data));
+    expect(gemini.generateJson.mock.calls[1][0].contents).not.toContain('pan_match');
+  });
+
+  test('address_proof_type_accepted=false forces not_accepted even if the model says accepted', async () => {
+    gemini.generateJson.mockResolvedValue({ ok: true, data: { ...goodComparison, document_category: 'accepted' } });
+    const r = await compareRecords(buildCompareInput(byId('CASE-11'), data));
+    expect(r).toMatchObject({ document_category: 'not_accepted', needs_staff_review: true });
+  });
+
   test('untrusted flag from the caller is honoured on clean input', async () => {
     gemini.generateJson.mockResolvedValue({ ok: true, data: goodComparison });
     const input = { ...buildCompareInput(byId('CASE-01'), data), untrusted: true };

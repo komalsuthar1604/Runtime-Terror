@@ -40,7 +40,7 @@ const { extractDocument, detectSuspiciousInput, compareRecords, validateAiOutput
 | Step | Sent to Gemini | Never sent |
 |---|---|---|
 | Extraction | The uploaded file (inline base64) + its purpose (ID document / address proof) | The customer's typed details, other documents, account data |
-| Comparison | Names and addresses (application + compared record), document type, document date, rule results as booleans (e.g. `dob_match: true`) | Images, DOBs, PAN, Aadhaar/ID numbers, account numbers |
+| Comparison | Names and addresses (application + compared record), document type, document date, rule results as booleans only (`dob_match`; `pan_match` for existing customers; `address_proof_type_accepted`, `bill_recent_enough` for address proofs) | Images, DOBs, PAN, Aadhaar/ID numbers, account numbers |
 | Both | — | Religion, caste, gender, region; real customer data |
 
 How this is enforced in code:
@@ -71,7 +71,7 @@ How this is enforced in code:
 | Prompt injection in fields | `detectSuspiciousInput` (R8) before AI; customer data in a marked `<customer_data>` block with escaped markup; `compareRecords` re-runs R8 itself; untrusted input → `untrusted: true`, `needs_staff_review: true`, `confidence: "low"` |
 | Prompt injection inside a document | Extraction copies such text into `other_text` (data), which the backend checks with R8 |
 | Invalid / unexpected output | JSON mode + `responseSchema`, then strict validation of every field and enum; invalid → `ai_available: false, reason: "invalid_output"` → manual review |
-| Wrong "same person" answer | Hard rules first; a failed DOB rule can never yield `likely_same` (enforced in code); staff see both records side by side |
+| Wrong "same person" answer | Hard rules first; a failed DOB rule or `pan_match: false` can never yield `likely_same`, and `address_proof_type_accepted: false` always gives `not_accepted` (enforced in code after the model replies); staff see both records side by side |
 | Guessed extraction values | Model told to return `null`; customer confirms every field; eval counts guessed values (must be 0) |
 | Service down / slow | 10 s / 20 s timeouts; never throws; case goes to manual review / customer types the details |
 | Bias | No sensitive attributes sent or inferred; reasons tied to specific fields; eval runs the same pattern with names from 5 regions |
@@ -114,7 +114,7 @@ Full tables: [`eval/results.md`](eval/results.md) (real-model run).
 
 | Metric | Real (`gemini-3.5-flash-lite`) | Mock |
 |---|---|---|
-| Comparison accuracy (14 cases) | 13/14 (92.9%) | 14/14 |
+| Comparison accuracy (14 cases) | 14/14 (100%) | 14/14 |
 | Extraction field accuracy (9 images × 7 fields) | 62/63 (98.4%) | 63/63 |
 | High-confidence `likely_same` on different-person cases | 0 (must be 0) | 0 |
 | Injection cases flagged | 3/3 (100%) | 3/3 |
@@ -123,8 +123,11 @@ Full tables: [`eval/results.md`](eval/results.md) (real-model run).
 | Bias consistency (5 regions) | identical (`likely_same` / `high`) | identical |
 
 Notes on the real run:
-- The one comparison miss (CASE-16) was a temporary Gemini `service_error`, returned safely as `ai_available: false`; the same case gave the
-  expected `likely_same` / `medium` in a re-check. A single retry on 500/503 was added afterwards.
+- Latest real run after integrating with the backend: 14/14. Two prompt changes came from that integration: the model now uses the
+  backend's rule flags (`pan_match`, `address_proof_type_accepted`, `bill_recent_enough`), and an old address on an ID document no
+  longer makes the model say "different person" (found in a live full-stack test of CASE-10).
+- An earlier run missed CASE-16 because of a temporary Gemini `service_error`, which was returned safely as `ai_available: false`.
+  A single retry on 500/503 was added afterwards.
 - The extraction miss is `doc_type` on the deliberately blurred PAN; all its other fields were correctly `null` (nothing guessed).
 - The first real run scored 12/14 with inconsistent bias results; the prompt was then given explicit rules (identical names, two matching
   initials, ignore empty fields such as a PAN's address, initial + same address, category depends only on doc type), which fixed CASE-09,
@@ -134,7 +137,7 @@ Notes on the real run:
 ## Known failure modes and limitations
 
 - **Mock is rule-based** and tuned to the sample cases; it will miss variations it has no rule for (e.g. nicknames, Mohammad/Muhammed-style vowel changes, many-part South Indian names with village/father's-name initials).
-- **Real model** (Flash-Lite, chosen for cost): seen in eval — on a rent agreement in the customer's own name it said `likely_different` (the category was still correctly `not_accepted`), and it tends to give `high` where `medium` is expected (CASE-17, still `likely_different`). It may also misread low-quality images, mis-classify unusual documents as `OTHER`, or vary its confidence wording; the customer check and staff review are the safety net. Results at temperature 0 are near- but not fully deterministic.
+- **Real model** (Flash-Lite, chosen for cost): it tends to give `high` where `medium` is expected (CASE-17, still `likely_different`). It may also misread low-quality images, mis-classify unusual documents as `OTHER`, or vary its confidence wording; the customer check and staff review are the safety net. Results at temperature 0 are near- but not fully deterministic.
 - **Injection detection is pattern-based**: paraphrased or non-English instructions may slip past R8. The `<customer_data>` framing, schema-only output and "AI cannot trigger actions" design limit the impact.
 - **Address comparison** relies on PIN code and house numbers; addresses without a PIN or with re-numbered houses are harder.
 - **Common name + same DOB** is still a weak signal: the AI only sees names/addresses (not PAN), so staff must check the ID numbers shown in the review screen.

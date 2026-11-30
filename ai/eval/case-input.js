@@ -28,16 +28,43 @@ function comparedRecordFor(c, data) {
   return { type: 'DOCUMENT', ...c.document };
 }
 
+const ACCEPTED_PROOF = ['ELECTRICITY_BILL', 'WATER_BILL', 'GAS_BILL', 'TELEPHONE_BILL', 'PROPERTY_TAX_RECEIPT', 'PENSION_ORDER', 'EMPLOYER_LETTER'];
+const UTILITY_BILLS = ['ELECTRICITY_BILL', 'WATER_BILL', 'GAS_BILL', 'TELEPHONE_BILL'];
+const APPLICATION_DATE = '2026-11-30'; // the sample data's "today"
+
+function withinTwoMonths(date) {
+  const limit = new Date(`${APPLICATION_DATE}T00:00:00Z`);
+  limit.setUTCMonth(limit.getUTCMonth() - 2);
+  return date >= limit.toISOString().slice(0, 10);
+}
+
+/** rule_results exactly as the backend sends them (docs/build-contract.md §8). */
+function ruleResultsFor(c, record) {
+  const dob_match = c.application.dob === c.document.dob;
+  if (record.type === 'EXISTING_CUSTOMER') {
+    return { dob_match: true, pan_match: record.pan ? record.pan === c.application.pan : null };
+  }
+  if (record.type === 'ADDRESS_PROOF') {
+    return {
+      dob_match,
+      address_proof_type_accepted: ACCEPTED_PROOF.includes(record.doc_type),
+      bill_recent_enough: !UTILITY_BILLS.includes(record.doc_type) || withinTwoMonths(record.date),
+    };
+  }
+  return { dob_match };
+}
+
 function buildCompareInput(c, data = loadCases()) {
   const untrusted = detectSuspiciousInput({
     application: c.application,
     document: c.document,
     address_proof: c.address_proof,
   }).suspicious;
+  const compared_record = comparedRecordFor(c, data);
   return {
     application: { ...c.application },
-    compared_record: comparedRecordFor(c, data),
-    rule_results: { dob_match: c.application.dob === c.document.dob },
+    compared_record,
+    rule_results: ruleResultsFor(c, compared_record),
     untrusted,
   };
 }

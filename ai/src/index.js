@@ -134,10 +134,16 @@ async function compareRecords(input) {
     if (!validateAiOutput(res.data).valid) return unavailable('invalid_output', false);
 
     const result = finalise(res.data, { modelName: res.model_name || gemini.modelName(), isMock: false, untrusted });
-    // Guard against the rules: a failed DOB rule can never produce "likely_same".
-    if (safe.rule_results.dob_match === false && result.suggestion === 'likely_same') {
-      result.suggestion = 'uncertain';
-      result.confidence = 'low';
+    // Guard against the rules: a failed DOB rule, or a different PAN on an existing record,
+    // can never produce "likely_same". The rule results also fix the address-proof category.
+    const rules = safe.rule_results;
+    if (result.suggestion === 'likely_same' && (rules.dob_match === false || rules.pan_match === false)) {
+      result.suggestion = rules.pan_match === false ? 'likely_different' : 'uncertain';
+      result.confidence = rules.pan_match === false ? 'medium' : 'low';
+      result.needs_staff_review = true;
+    }
+    if (safe.compared_record.type === 'ADDRESS_PROOF' && rules.address_proof_type_accepted === false) {
+      result.document_category = 'not_accepted';
       result.needs_staff_review = true;
     }
     return validateAiOutput(result).valid ? result : unavailable('invalid_output', false);

@@ -91,6 +91,33 @@ describe('mock compareRecords — expected suggestions from kyc-cases.json', () 
     expect(r.needs_staff_review).toBe(true);
   });
 
+  test('CASE-16/17 send pan_match like the backend (null when the old record has no PAN)', () => {
+    expect(buildCompareInput(byId('CASE-16'), data).rule_results).toEqual({ dob_match: true, pan_match: null });
+    expect(buildCompareInput(byId('CASE-17'), data).rule_results).toEqual({ dob_match: true, pan_match: false });
+    expect(buildCompareInput(byId('CASE-10'), data).rule_results)
+      .toEqual({ dob_match: true, address_proof_type_accepted: true, bill_recent_enough: true });
+  });
+
+  test('a different PAN on an existing record means likely_different, even with the same name and address', async () => {
+    const r = await compareRecords({
+      application: { name: 'Anil Kumar', address: '14, Lajpat Nagar, Jalandhar 144001' },
+      compared_record: { type: 'EXISTING_CUSTOMER', name: 'Anil Kumar', address: '14, Lajpat Nagar, Jalandhar 144001' },
+      rule_results: { dob_match: true, pan_match: false },
+    });
+    expect(r).toMatchObject({ suggestion: 'likely_different', needs_staff_review: true });
+    expect(r.differences.map((d) => d.field)).toContain('pan');
+  });
+
+  test('address-proof rule flags from the backend set the category and the bill-age note', async () => {
+    const r = await compareRecords({
+      application: { name: 'Imran Sheikh', address: 'B-17, Andheri East, Mumbai 400069' },
+      compared_record: { type: 'ADDRESS_PROOF', doc_type: 'ELECTRICITY_BILL', name: 'Imran Sheikh', address: 'B-17, Andheri East, Mumbai 400069', date: '2026-07-10' },
+      rule_results: { dob_match: true, address_proof_type_accepted: true, bill_recent_enough: false },
+    });
+    expect(r.needs_staff_review).toBe(true);
+    expect(r.customer_message_draft).toMatch(/more than two months old/);
+  });
+
   test('is deterministic', async () => {
     expect(await run('CASE-05')).toEqual(await run('CASE-05'));
   });

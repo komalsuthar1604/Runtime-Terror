@@ -315,6 +315,25 @@ function compareRecordsMock(input) {
     }
   }
 
+  // Backend rule flags (docs/build-contract.md §8) win over our own reading of the record.
+  let forceReview = false;
+  if (type === 'ADDRESS_PROOF' && rules.address_proof_type_accepted === false && documentCategory !== 'not_accepted') {
+    documentCategory = 'not_accepted';
+    message = `This document can't be used as proof of address. ${ALTERNATIVES_MESSAGE}`;
+  }
+  if (type === 'ADDRESS_PROOF' && rules.bill_recent_enough === false) {
+    differences.push({ field: 'date', application: 'within the last two months', document: String(record.date || ''),
+      explanation: 'The bill is more than two months old.' });
+    forceReview = true;
+    message = message || 'Your bill is more than two months old. Please upload a bill from the last two months.';
+  }
+  if (type === 'EXISTING_CUSTOMER' && rules.pan_match === false) {
+    suggestion = 'likely_different';
+    confidence = 'medium';
+    differences.push({ field: 'pan', application: 'see rule results', document: 'see rule results',
+      explanation: 'The existing record has a different PAN, so this is most likely a different person with a similar name and the same date of birth.' });
+  }
+
   // Hard-rule context: never suggest "same person" when the DOB rule failed.
   if (rules.dob_match === false) {
     differences.push({ field: 'dob', application: 'see rule results', document: 'see rule results', explanation: 'The date of birth rule failed.' });
@@ -324,7 +343,7 @@ function compareRecordsMock(input) {
     }
   }
 
-  const needsStaffReview = !(suggestion === 'likely_same' && confidence === 'high' && documentCategory !== 'not_accepted');
+  const needsStaffReview = forceReview || !(suggestion === 'likely_same' && confidence === 'high' && documentCategory !== 'not_accepted');
 
   return {
     ai_available: true,
