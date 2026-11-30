@@ -1,0 +1,7 @@
+.row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
+.row code { font-size: .85rem; }
+.summary { display: grid; gap: .25rem .75rem; grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr); margin: 0; }
+.summary dt { color: var(--muted); font-weight: 650; }
+.summary dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.summaryHeading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+@media (max-width: 520px) { .summary { grid-template-columns: 1fr; } .summary dd { margin-bottom: .4rem; } }

@@ -99,3 +99,10 @@ legend { font-weight: 650; margin-bottom: .5rem; }
   .steps { display: grid; }
 }
 
+.viewer { display: inline-flex; align-items: center; gap: .4rem; font-size: .9rem; }
+.viewerName { max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
+.field.needsInput input, .field.needsInput select, .field.needsInput textarea { border-color: var(--warning); background: #fffaf0; }
+.field small.pleaseComplete { color: var(--warning); font-weight: 700; }
+.field small.gentleNote { color: #355a7a; }
+.linkButton { padding: 0; border: 0; background: none; color: var(--accent-dark); font-weight: 650; text-decoration: underline; text-underline-offset: .18em; }
+.consent { padding: .75rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-soft); }

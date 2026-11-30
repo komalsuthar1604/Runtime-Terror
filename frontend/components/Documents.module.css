@@ -25,3 +25,6 @@
   .checkGrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
 }
 
+.sources { display: grid; gap: .45rem; }
+.sources legend { margin-bottom: .35rem; }
+.previewFrame img { transition: transform .2s ease; }

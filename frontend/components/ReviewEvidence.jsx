@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { getFileBlobUrl } from "../lib/api";
-import { ADDRESS_PROOF, documentTypes, fieldLabels, ID_DOCUMENT, suggestionLabels } from "../lib/kyc";
+import { ADDRESS_PROOF, displayIdNumber, documentTypes, fieldLabels, ID_DOCUMENT, suggestionLabels } from "../lib/kyc";
 import { documentLabel, FilePreview } from "./Documents";
 import { ErrorMessage } from "./FormFields";
 import styles from "./Staff.module.css";
@@ -58,7 +58,8 @@ function ComparisonTable({ title, record, application, fields, corrected, purpos
         const right = record[field] || "";
         const different = left && right && left.trim().toLowerCase() !== right.trim().toLowerCase();
         const changed = corrected.includes(field) || (field === "text" && corrected.includes("other_text"));
-        const value = field === "doc_type" ? documentTypes[purpose]?.[right] || right : right;
+        const value = field === "doc_type" ? documentTypes[purpose]?.[right] || right
+          : field === "id_number" ? displayIdNumber(right, record.doc_type) : right;
         return <tr className={different ? styles.different : undefined} key={field}>
           <th scope="row">{fieldLabels[field] || "PAN"}</th><td>{left || "—"}</td>
           <td>{value || "—"}

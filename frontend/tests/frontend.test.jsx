@@ -53,6 +53,9 @@ describe("customer application", () => {
     await user.clear(name);
     await user.type(name, "R. K. Sharma");
     expect(screen.getByText("You changed this")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    expect(screen.getByRole("heading", { name: "Review & submit" })).toBeInTheDocument();
+    await user.click(screen.getByRole("checkbox", { name: "I confirm these details are correct" }));
     await user.click(screen.getByRole("button", { name: "Submit application" }));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/status/application-1"));
     expect(submitApplication).toHaveBeenCalledWith({
@@ -62,9 +65,9 @@ describe("customer application", () => {
     });
   });
 
+  // partly_readable now pre-fills the fields that were read (see tests/customer-flows.test.jsx).
   it.each([
     { ...clearExtraction, readability: "unreadable" },
-    { ...clearExtraction, readability: "partly_readable" },
     { ai_available: false, reason: "timeout" },
   ])("offers manual entry when extraction is unclear or unavailable (%j)", async (extracted) => {
     const user = userEvent.setup();

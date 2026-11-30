@@ -7,6 +7,8 @@ Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn
 
 afterEach(() => {
   cleanup();
+  sessionStorage.clear();
+  localStorage.clear();
   vi.clearAllMocks();
 });
 

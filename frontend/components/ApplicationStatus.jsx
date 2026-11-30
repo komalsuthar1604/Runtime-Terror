@@ -3,9 +3,11 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { getApplication, resubmitDocuments } from "../lib/api";
-import { ADDRESS_PROOF, confirmedDocument, ID_DOCUMENT, statusLabels, validateDocument } from "../lib/kyc";
+import { ADDRESS_PROOF, confirmedDocument, ID_DOCUMENT, nextSteps, statusLabels, validateDocument } from "../lib/kyc";
 import { DocumentCheck, DocumentUpload } from "./Documents";
 import { ErrorMessage, Field } from "./FormFields";
+
+export const AUTO_REFRESH_MS = 20_000;
 
 const icons = { NEEDS_REVIEW: "◷", INFO_REQUESTED: "!", AUTO_PASSED: "✓", APPROVED: "✓",
   REJECTED: "×", REACTIVATION_OFFERED: "↻" };
@@ -68,47 +70,78 @@ function ResubmitForm({ id, onSubmitted }) {
 }
 
 export default function ApplicationStatus({ id }) {
-  const [state, setState] = useState({ data: null, error: "", loading: true });
+  const [state, setState] = useState({ data: null, error: "", notFound: false, loading: true });
   const [attempt, setAttempt] = useState(0);
   const [replacementSent, setReplacementSent] = useState(false);
+  const status = state.data?.status;
 
   useEffect(() => {
     let active = true;
     getApplication(id).then(
-      (data) => { if (active) setState({ data, error: "", loading: false }); },
-      (error) => { if (active) setState((current) => ({ data: current.data, error: error.message, loading: false })); },
+      (data) => { if (active) setState({ data, error: "", notFound: false, loading: false }); },
+      (error) => {
+        if (!active) return;
+        if (error.status === 404) setState({ data: null, error: "", notFound: true, loading: false });
+        else setState((current) => ({ ...current, error: error.message, loading: false }));
+      },
     );
     return () => { active = false; };
   }, [id, attempt]);
+
+  // Refresh every 20 s while under review; pause while the tab is hidden; stop when the status changes.
+  useEffect(() => {
+    if (status !== "NEEDS_REVIEW") return undefined;
+    let timer = null;
+    const stop = () => { clearInterval(timer); timer = null; };
+    const start = () => {
+      if (!timer && document.visibilityState === "visible") {
+        timer = setInterval(() => setAttempt((current) => current + 1), AUTO_REFRESH_MS);
+      }
+    };
+    const onVisibility = () => (document.visibilityState === "visible" ? start() : stop());
+    start();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      stop();
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [status]);
 
   function refresh() {
     setState((current) => ({ ...current, loading: true, error: "" }));
     setAttempt((current) => current + 1);
   }
 
-  function submitted({ status }) {
+  function submitted({ status: next }) {
     setReplacementSent(true);
-    setState((current) => ({ ...current, data: { ...current.data, status,
+    setState((current) => ({ ...current, data: { ...current.data, status: next,
       customer_message: "Your replacement document was sent for review." } }));
     refresh();
   }
 
-  const { data, error, loading } = state;
+  const { data, error, loading, notFound } = state;
   return <div className="page narrow flow">
-    <Link className="backLink" href="/">← Home</Link>
+    <Link className="backLink" href="/customer">← My applications</Link>
     <div className="pageHeading"><h1>Application status</h1>
-      <button className="button secondary" disabled={loading} onClick={refresh}>{loading ? "Checking…" : "Refresh"}</button>
+      {!notFound && <button className="button secondary" disabled={loading} onClick={refresh}>{loading ? "Checking…" : "Refresh"}</button>}
     </div>
+    {loading && !data && !notFound && <p role="status" className="muted">Loading your application…</p>}
     <ErrorMessage>{error}</ErrorMessage>
+    {notFound && <section className="panel flow" role="alert">
+      <h2>We couldn&apos;t find this application</h2>
+      <p>Check the reference <code className="breakText">{id}</code> and try again, or go back to your saved applications.</p>
+      <div className="actions"><Link className="button primary" href="/customer">My applications</Link></div>
+    </section>}
     {data && <section className="panel flow" aria-live="polite">
       <div className="statusHeading"><span className="statusIcon" aria-hidden="true">{icons[data.status] || "•"}</span>
         <h2>{statusLabels[data.status] || data.status}</h2>
       </div>
       {data.customer_message && <p className="preserve">{data.customer_message}</p>}
+      {nextSteps[data.status] && <p><strong>What happens next:</strong> {nextSteps[data.status]}</p>}
+      {data.status === "NEEDS_REVIEW" && <p className="muted">This page checks for updates every 20 seconds.</p>}
       <p className="muted reference">Application reference <code>{id}</code></p>
     </section>}
     {replacementSent && <p className="notice success" role="status">Replacement document submitted.</p>}
     {data?.status === "INFO_REQUESTED" && <ResubmitForm id={id} onSubmitted={submitted} />}
   </div>;
 }
-

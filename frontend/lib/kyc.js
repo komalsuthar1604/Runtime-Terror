@@ -60,26 +60,97 @@ export function decisionAgrees(decision, result) {
 }
 
 export function maskAadhaar(value) {
-  return value.replace(/^\d{4}[ -]?\d{4}[ -]?(\d{4})$/, "XXXX-XXXX-$1");
+  if (typeof value !== "string") return value ?? "";
+  return value.replace(/^\s*\d{4}[ -]?\d{4}[ -]?(\d{4})\s*$/, "XXXX-XXXX-$1");
+}
+
+/** Shows Aadhaar numbers masked wherever they are displayed. */
+export function displayIdNumber(value, docType) {
+  if (!value) return value ?? "";
+  return docType === "AADHAAR" || /^\s*\d{4}[ -]?\d{4}[ -]?\d{4}\s*$/.test(value) ? maskAadhaar(value) : value;
+}
+
+/** Extraction worked well enough to pre-fill (clear or partly readable). */
+export function readableExtraction(extracted) {
+  return Boolean(extracted?.ai_available) && ["clear", "partly_readable"].includes(extracted.readability);
 }
 
 export function documentValues(purpose, extracted) {
-  const clear = extracted?.ai_available && extracted.readability === "clear";
-  const data = clear ? extracted : {};
+  const data = readableExtraction(extracted) ? extracted : {};
   const common = {
     doc_type: Object.hasOwn(documentTypes[purpose], data.doc_type) ? data.doc_type : "",
     name: data.name ?? "",
     address: data.address ?? "",
   };
   return purpose === ID_DOCUMENT
-    ? { ...common, dob: data.dob ?? "", id_number: data.id_number ?? "" }
+    ? { ...common, dob: data.dob ?? "", id_number: displayIdNumber(data.id_number ?? "", data.doc_type) }
     : { ...common, date: data.date ?? "", text: data.other_text ?? "" };
 }
 
+/** Empty values for "Type the details myself" (no upload). */
+export function manualDocument(purpose) {
+  const values = documentValues(purpose, null);
+  return { source: "manual", file: null, fileName: "", fileType: "", result: null, original: values, values };
+}
+
 export function confirmedDocument(values, upload) {
-  const confirmed = Object.fromEntries(Object.entries(values).map(([name, value]) => [name, value.trim()]));
+  const confirmed = Object.fromEntries(Object.entries(values).map(([name, value]) => [name, (value ?? "").trim()]));
   if (confirmed.doc_type === "AADHAAR") confirmed.id_number = maskAadhaar(confirmed.id_number);
-  return { ...confirmed, file_id: upload.file_id };
+  return upload?.file_id ? { ...confirmed, file_id: upload.file_id } : confirmed;
+}
+
+const otherPurpose = { [ID_DOCUMENT]: ADDRESS_PROOF, [ADDRESS_PROOF]: ID_DOCUMENT };
+
+/** Returns the readable type name when an upload was read as the other kind of document, else null. */
+export function docTypeMismatch(purpose, extracted) {
+  const type = extracted?.ai_available ? extracted.doc_type : null;
+  if (!type || type === "OTHER" || Object.hasOwn(documentTypes[purpose], type)) return null;
+  return documentTypes[otherPurpose[purpose]]?.[type] ?? null;
+}
+
+export function withArticle(text) {
+  return `${/^[aeiou]/i.test(text) ? "an" : "a"} ${text}`;
+}
+
+export const sourceLabels = {
+  upload: "Upload my document",
+  sample: "Use a sample document",
+  manual: "Type the details myself",
+};
+
+/** Synthetic specimen documents in public/samples (copied from data/samples/documents). */
+export const sampleDocuments = [
+  { file: "case01-pan.png", purpose: ID_DOCUMENT, label: "PAN card — R K Sharma (CASE-01)" },
+  { file: "case02-aadhaar.png", purpose: ID_DOCUMENT, label: "Aadhaar — Sekhar Reddy (CASE-02)" },
+  { file: "case03-pan.png", purpose: ID_DOCUMENT, label: "PAN card — Priya Agarwal (CASE-03)" },
+  { file: "case05-aadhaar.png", purpose: ID_DOCUMENT, label: "Aadhaar — Neha Singh (CASE-05)" },
+  { file: "unreadable-blurred-pan.png", purpose: ID_DOCUMENT, label: "Blurred PAN card (unreadable)" },
+  { file: "case10-electricity-bill.png", purpose: ADDRESS_PROOF, label: "Electricity bill — Arjun Nair (CASE-10)" },
+  { file: "case11-rent-agreement.png", purpose: ADDRESS_PROOF, label: "Rent agreement — Sneha Joshi (CASE-11)" },
+  { file: "case13-bill-landlord-name.png", purpose: ADDRESS_PROOF, label: "Electricity bill in the landlord's name (CASE-13)" },
+  { file: "case14-injection-letter.png", purpose: ADDRESS_PROOF, label: "Letter with suspicious text (CASE-14)" },
+];
+
+export const nextSteps = {
+  AUTO_PASSED: "Your account is open (simulated). There is nothing else you need to do.",
+  NEEDS_REVIEW: "Our team is checking your details. This page updates on its own, and we'll show any request here.",
+  INFO_REQUESTED: "Read the message above and send the document we asked for using the form below.",
+  APPROVED: "Your application is approved. We'll share your account details soon (simulated).",
+  REJECTED: "We couldn't open an account with these details. The message above explains why — contact us if you have questions.",
+  REACTIVATION_OFFERED: "You already have an account with us. Follow the message above to reactivate it instead of opening a new one.",
+};
+
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function isUuid(value) {
+  return uuidPattern.test((value ?? "").trim());
+}
+
+/** Maps a server VALIDATION_ERROR message to a step and field of the application form. */
+export function serverErrorTarget(message = "") {
+  if (/address proof|proof of address|document|file/i.test(message)) return { step: 2, field: null };
+  const rules = [[/\bPAN\b/i, "pan"], [/date of birth|\bDOB\b|\bage\b/i, "dob"], [/address/i, "address"], [/\bname\b/i, "name"]];
+  const match = rules.find(([pattern]) => pattern.test(message));
+  return match ? { step: 0, field: match[1] } : { step: null, field: null };
 }
 
 export function isDate(value) {
@@ -88,10 +159,26 @@ export function isDate(value) {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
-export function validateApplication(values) {
+export const MINIMUM_AGE = 18;
+
+/** Whole years between two YYYY-MM-DD dates. */
+export function ageOn(dob, onDate) {
+  const [y1, m1, d1] = dob.split("-").map(Number);
+  const [y2, m2, d2] = onDate.split("-").map(Number);
+  return y2 - y1 - (m2 < m1 || (m2 === m1 && d2 < d1) ? 1 : 0);
+}
+
+export function todayIso(now = new Date()) {
+  return now.toISOString().slice(0, 10);
+}
+
+export function validateApplication(values, now = new Date()) {
   const errors = {};
+  const today = todayIso(now);
   if (!values.name.trim()) errors.name = "Enter your full name.";
   if (!isDate(values.dob)) errors.dob = "Enter a valid date of birth (YYYY-MM-DD).";
+  else if (values.dob > today) errors.dob = "Date of birth can't be in the future.";
+  else if (ageOn(values.dob, today) < MINIMUM_AGE) errors.dob = `You must be at least ${MINIMUM_AGE} years old to open an account.`;
   if (!values.address.trim()) errors.address = "Enter your current address.";
   if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(values.pan.trim())) errors.pan = "PAN must look like ABCDE1234F.";
   return errors;

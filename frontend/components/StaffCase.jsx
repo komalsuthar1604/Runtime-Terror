@@ -7,7 +7,7 @@ import { decisionLabels, statusLabels } from "../lib/kyc";
 import DecisionPanel from "./DecisionPanel";
 import { ErrorMessage } from "./FormFields";
 import { AiSuggestionCard, DocumentViewer, MatchedCustomer, RecordComparisons, RuleResults } from "./ReviewEvidence";
-import { displayTime, ReasonTags } from "./StaffQueue";
+import { displayTime, ReasonTags, TOKEN_EXPIRED } from "./StaffQueue";
 import styles from "./Staff.module.css";
 
 export default function StaffCase({ id }) {
@@ -27,7 +27,7 @@ export default function StaffCase({ id }) {
       } catch (error) {
         if (!active) return;
         if (error.status === 401) setStaffToken("");
-        setState({ detail: null, error: error.message, loading: false, signedOut: error.status === 401 });
+        setState({ detail: null, error: error.status === 401 ? TOKEN_EXPIRED : error.message, loading: false, signedOut: error.status === 401 });
       }
     }
     Promise.resolve().then(() => { if (active) load(); });
@@ -42,7 +42,7 @@ export default function StaffCase({ id }) {
     <Link className="backLink" href="/staff">← Review queue</Link>
     {loading && <p role="status">Loading case…</p>}
     <ErrorMessage>{error}</ErrorMessage>
-    {signedOut && <p>Sign in as staff to open this case. <Link href="/staff">Staff login</Link></p>}
+    {signedOut && <p>Enter the staff access token to open this case. <Link href="/staff">Enter token</Link></p>}
     {detail && <>
       <div className="pageHeading">
         <div><h1>{detail.application.name}</h1><p className="muted">Submitted {displayTime(detail.created_at)}</p></div>
