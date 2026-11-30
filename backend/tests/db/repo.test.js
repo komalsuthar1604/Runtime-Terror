@@ -1,8 +1,8 @@
 'use strict';
 
-const { setupTestDb } = require('./helpers/db');
-const { applySchema, loadExistingCustomers, TABLES, SIMILAR_NAME_THRESHOLD } = require('../src/repo');
-const { getCase } = require('./helpers/cases');
+const { setupTestDb } = require('../helpers/db');
+const { applySchema, loadExistingCustomers, TABLES, SIMILAR_NAME_THRESHOLD } = require('../../src/repo');
+const { getCase } = require('../helpers/cases');
 
 let db;
 beforeAll(async () => {

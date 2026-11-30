@@ -1,7 +1,7 @@
 'use strict';
 
-const { identity } = require('./helpers/dbGuard');
-const { buildPoolConfig } = require('../src/repo/pool');
+const { identity } = require('../helpers/dbGuard');
+const { buildPoolConfig } = require('../../src/repo/pool');
 
 describe('test database guard', () => {
   test('the same database written differently is detected', () => {

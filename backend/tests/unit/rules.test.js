@@ -1,10 +1,10 @@
 'use strict';
 
-const { runRules, summarizeRules } = require('../src/rules');
-const { applicationInputSchema, parseOrThrow } = require('../src/validation/schemas');
-const { subtractMonths, ageOn } = require('../src/validation/dates');
-const { createFakeAi } = require('./helpers/fakeAi');
-const { caseInput, FIXED_NOW } = require('./helpers/cases');
+const { runRules, summarizeRules } = require('../../src/rules');
+const { applicationInputSchema, parseOrThrow } = require('../../src/validation/schemas');
+const { subtractMonths, ageOn } = require('../../src/validation/dates');
+const { createFakeAi } = require('../helpers/fakeAi');
+const { caseInput, FIXED_NOW } = require('../helpers/cases');
 
 const { detectSuspiciousInput } = createFakeAi();
 

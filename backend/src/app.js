@@ -6,6 +6,7 @@ const cors = require('cors');
 const { loadConfig } = require('./config');
 const { createStaffAuth } = require('./middleware/staffAuth');
 const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
+const { loadAiPackage, wrapAi } = require('./services/aiClient');
 const { healthRouter } = require('./routes/health');
 const { uploadsRouter } = require('./routes/uploads');
 const { applicationsRouter } = require('./routes/applications');
@@ -13,14 +14,25 @@ const { reviewRouter } = require('./routes/review');
 
 /**
  * Build the Express app (does not listen). Dependencies are injected:
- *   createApp({ config, repo })   repo = createPgRepo(...) (see src/repo); tests pass a test-database repo.
+ *   createApp({ config, repo, ai, now })
+ *   - repo: required (createRepo(DATABASE_URL) in server.js; a TEST_DATABASE_URL repo in tests)
+ *   - ai:   the ai/ package (loaded from ../ai, stubs if missing); always wrapped by wrapAi
+ *   - now:  () => Date, so tests can use a fixed date
  */
 function createApp(deps = {}) {
   const config = deps.config || loadConfig();
-  const ctx = { config, repo: deps.repo || null };
+  if (!deps.repo) throw new Error('createApp needs a repo (see src/repo)');
+
+  const ctx = {
+    config,
+    repo: deps.repo,
+    ai: wrapAi(deps.ai || loadAiPackage()),
+    now: deps.now || (() => new Date()),
+  };
 
   const app = express();
   app.disable('x-powered-by');
+  app.locals.ctx = ctx;
 
   app.use((req, res, next) => {
     res.set('X-Content-Type-Options', 'nosniff');

@@ -2,9 +2,9 @@
 
 // The fake AI must keep matching the contract shapes (strict schemas from src/validation/aiSchemas.js).
 const fs = require('fs');
-const { strict } = require('../src/validation/aiSchemas');
-const { createFakeAi } = require('./helpers/fakeAi');
-const { manifest, documentPath, caseInput } = require('./helpers/cases');
+const { strict } = require('../../src/validation/aiSchemas');
+const { createFakeAi } = require('../helpers/fakeAi');
+const { manifest, documentPath, caseInput } = require('../helpers/cases');
 
 describe('fake AI conforms to the contract', () => {
   const fake = createFakeAi();

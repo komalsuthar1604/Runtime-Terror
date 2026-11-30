@@ -90,6 +90,7 @@ function formatIssues(issues) {
     .slice(0, 3)
     .map((issue) => {
       const where = issue.path.length ? `${issue.path.join('.')}: ` : '';
+      if (!issue.path.length && issue.code === 'invalid_type') return 'The request body must be a JSON object';
       if (issue.code === 'unrecognized_keys') return `${where}unknown field(s) ${issue.keys.join(', ')}`;
       if (issue.code === 'invalid_type' && /received undefined/.test(issue.message)) return `${where}is required`;
       if (issue.code === 'invalid_type') return `${where}has the wrong type`;

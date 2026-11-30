@@ -13,11 +13,13 @@
     "dev": "node --watch src/server.js",
     "test": "jest --runInBand",
     "db:init": "node scripts/db-init.js",
-    "seed": "node scripts/seed.js"
+    "seed": "node scripts/seed.js",
+    "test:unit": "jest --runInBand tests/unit",
+    "test:db": "jest --runInBand tests/db",
+    "lookup": "node scripts/lookup-customer.js"
   },
   "jest": {
     "testEnvironment": "node",
-    "globalSetup": "<rootDir>/tests/helpers/globalSetup.js",
     "testMatch": [
       "<rootDir>/tests/**/*.test.js"
     ]

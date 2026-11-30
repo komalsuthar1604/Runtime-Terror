@@ -7,9 +7,9 @@ const {
   caseListQuerySchema,
   uploadPurposeSchema,
   parseOrThrow,
-} = require('../src/validation/schemas');
-const { AppError } = require('../src/errors');
-const { kycCases, caseInput, clone } = require('./helpers/cases');
+} = require('../../src/validation/schemas');
+const { AppError } = require('../../src/errors');
+const { kycCases, caseInput, clone } = require('../helpers/cases');
 
 function expect400(schema, data, messagePart) {
   let thrown;
