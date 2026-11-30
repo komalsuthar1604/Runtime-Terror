@@ -6,8 +6,6 @@ const dotenv = require('dotenv');
 const BACKEND_ROOT = path.resolve(__dirname, '..');
 const ENV_PATH = path.resolve(BACKEND_ROOT, '../.env');
 
-const DB_MODES = ['memory', 'postgres'];
-
 function toNumber(value, fallback) {
   if (value === undefined || value === null || String(value).trim() === '') return fallback;
   const n = Number(value);
@@ -19,17 +17,11 @@ function toNumber(value, fallback) {
 
 /**
  * Build the backend config from an env-like object. Pure: does not read files.
- * Tests call this directly with their own values.
+ * Tests call this directly and pass TEST_DATABASE_URL as DATABASE_URL.
  */
 function buildConfig(env = {}) {
-  const dbMode = (env.DB_MODE || 'memory').trim().toLowerCase();
-  if (!DB_MODES.includes(dbMode)) {
-    throw new Error(`DB_MODE must be one of ${DB_MODES.join(', ')} (got "${env.DB_MODE}")`);
-  }
-
   return {
     port: toNumber(env.PORT, 4000),
-    dbMode,
     databaseUrl: env.DATABASE_URL || '',
     aiMode: (env.AI_MODE || 'mock').trim().toLowerCase(),
     staffDemoToken: env.STAFF_DEMO_TOKEN || '',
@@ -40,10 +32,15 @@ function buildConfig(env = {}) {
   };
 }
 
-/** Load the root .env into process.env (existing env vars win) and build the config. */
-function loadConfig() {
+/** Load the root .env into process.env (existing env vars win). */
+function loadEnvFile() {
   dotenv.config({ path: ENV_PATH, quiet: true });
+}
+
+/** Load the root .env and build the config. */
+function loadConfig() {
+  loadEnvFile();
   return buildConfig(process.env);
 }
 
-module.exports = { buildConfig, loadConfig, ENV_PATH, BACKEND_ROOT };
+module.exports = { buildConfig, loadConfig, loadEnvFile, ENV_PATH, BACKEND_ROOT };

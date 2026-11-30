@@ -9,9 +9,13 @@ Source of truth: `../docs/build-contract.md` (names, shapes, codes) and `../docs
 - Endpoint paths, JSON field names (snake_case), statuses, reason tags, error codes and the error shape
   `{ "error": { "code", "message" } }` must match `docs/build-contract.md` exactly.
 - Config comes from the root `.env` (loaded by `src/config.js` from `../.env`). Never hard-code secrets.
-  Vars: `DATABASE_URL`, `DB_MODE` (memory|postgres, default memory), `AI_MODE`, `GEMINI_API_KEY`, `GEMINI_MODEL`,
+  Vars: `DATABASE_URL`, `TEST_DATABASE_URL`, `AI_MODE`, `GEMINI_API_KEY`, `GEMINI_MODEL`,
   `STAFF_DEMO_TOKEN`, `PORT` (4000), `FRONTEND_ORIGIN`, `UPLOAD_DIR` (./uploads), `MAX_UPLOAD_MB` (5).
-- SQL: parameterised queries only.
+- Storage is PostgreSQL only (Supabase): `src/repo/pgRepo.js` is the only repository. No in-memory repo.
+- SQL: parameterised queries only. `db/schema.sql` must stay idempotent and keep RLS enabled on every table.
+- Tests use `TEST_DATABASE_URL` (a separate Supabase project), never `DATABASE_URL`; they refuse to run if it is
+  missing or the same database. Each DB test file applies the schema, TRUNCATEs all tables and seeds
+  (`tests/helpers/db.js`). Jest runs `--runInBand`.
 - Rules (`src/rules/`) are pure functions: no DB, no AI, no clock (`now` is passed in).
 - The AI package (`../ai`) is loaded only through `src/services/aiClient.js`; the backend must keep working when it is missing.
 - Never return or log full ID numbers in review responses: PAN, Aadhaar and account numbers are masked.
@@ -25,19 +29,22 @@ backend/
   CLAUDE.md, AGENTS.md     this file (identical copies)
   README.md                setup and endpoint list
   package.json
-  db/schema.sql            PostgreSQL schema (pg_trgm, 6 tables)
-  scripts/db-init.js       applies db/schema.sql      (npm run db:init)
-  scripts/seed.js          loads existing customers   (npm run seed)
+  db/schema.sql            PostgreSQL schema (pg_trgm, 6 tables, RLS on, idempotent)
+  scripts/db-init.js       applies db/schema.sql               (npm run db:init)
+  scripts/seed.js          upserts existing customers          (npm run seed)
+  scripts/lookup-customer.js  manual R9/R10 lookup check
   src/
-    server.js              listens on PORT
+    server.js              creates the repo and listens on PORT
     app.js                 createApp({ config, repo, ai, now }) -> Express app (no listen)
     config.js              reads ../.env
+    constants.js           statuses, decisions, reason tags, document types (from the contract)
     errors.js              AppError + helpers
     middleware/            staffAuth.js (simulated access control), errorHandler.js
-    validation/schemas.js  zod .strict() schemas
-    rules/index.js         runRules(input, { now }) -> rule_results (pure)
-    repo/                  index.js (picks by DB_MODE), memoryRepo.js, pgRepo.js
-    services/              aiClient.js, onboarding.js, review.js, uploads.js, masking.js, similarity.js
+    validation/            schemas.js (zod strict request schemas), aiSchemas.js (AI output shapes), dates.js
+    rules/index.js         runRules(input, { now, detectSuspiciousInput }) -> rule_results (pure)
+    repo/                  index.js (createRepo, applySchema, seed data), pool.js (pg Pool, SSL), pgRepo.js
+    services/              aiClient.js, onboarding.js, review.js, uploads.js, masking.js
     routes/                health.js, uploads.js, applications.js, review.js
-  tests/                   Jest + Supertest (DB_MODE=memory, fake AI, fixed date 2026-11-30)
+  tests/                   Jest + Supertest (TEST_DATABASE_URL, fake AI, fixed date 2026-11-30)
+    helpers/               dbGuard.js, globalSetup.js, db.js, testApp.js, fakeAi.js, cases.js
 ```

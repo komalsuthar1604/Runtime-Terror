@@ -12,12 +12,12 @@ const { applicationsRouter } = require('./routes/applications');
 const { reviewRouter } = require('./routes/review');
 
 /**
- * Build the Express app (does not listen). Dependencies can be injected for tests:
- *   createApp({ config })
+ * Build the Express app (does not listen). Dependencies are injected:
+ *   createApp({ config, repo })   repo = createPgRepo(...) (see src/repo); tests pass a test-database repo.
  */
 function createApp(deps = {}) {
   const config = deps.config || loadConfig();
-  const ctx = { config };
+  const ctx = { config, repo: deps.repo || null };
 
   const app = express();
   app.disable('x-powered-by');
