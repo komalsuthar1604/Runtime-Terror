@@ -104,7 +104,9 @@ Staff endpoints need the header `x-staff-token: <STAFF_DEMO_TOKEN>`.
 
 Staff decision → status: `APPROVE` → `APPROVED`, `REQUEST_INFO` → `INFO_REQUESTED`, `REJECT` → `REJECTED`,
 `REACTIVATE` → `REACTIVATION_OFFERED`. The staff `customer_message` becomes what the customer sees.
-A reason is required when the decision disagrees with the latest AI suggestion.
+`agreed_with_ai` compares the decision with the latest available AI `suggestion` only
+(`APPROVE`/`REACTIVATE` ↔ `likely_same`/`possibly_same`, `REJECT` ↔ `likely_different`, `REQUEST_INFO` ↔ `uncertain`;
+`null` when there was no AI result). A `reason` is required when it is `false`.
 
 ## What is simulated
 

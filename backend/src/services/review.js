@@ -13,16 +13,19 @@ const { maskPan, maskIdNumber, maskExtracted } = require('./masking');
 const DEMO_REVIEWER = 'staff-demo';
 
 /**
- * Did the staff decision agree with the latest available AI result? null when there was none.
- *  APPROVE / REACTIVATE agree with likely_same / possibly_same.
- *  REJECT / REQUEST_INFO agree with likely_different / uncertain, or when the AI said needs_staff_review.
+ * Did the staff decision agree with the latest available AI result? Based ONLY on the AI's `suggestion`
+ * (needs_staff_review is ignored: it is almost always true). null when there was no available AI result.
  */
+const AGREEING_SUGGESTIONS = {
+  APPROVE: ['likely_same', 'possibly_same'],
+  REACTIVATE: ['likely_same', 'possibly_same'],
+  REJECT: ['likely_different'],
+  REQUEST_INFO: ['uncertain'],
+};
+
 function agreedWithAi(decision, aiResult) {
   if (!aiResult || !aiResult.ai_available) return null;
-  if (decision === 'APPROVE' || decision === 'REACTIVATE') {
-    return ['likely_same', 'possibly_same'].includes(aiResult.suggestion);
-  }
-  return ['likely_different', 'uncertain'].includes(aiResult.suggestion) || aiResult.needs_staff_review === true;
+  return (AGREEING_SUGGESTIONS[decision] || []).includes(aiResult.suggestion);
 }
 
 async function loadApplication(repo, id) {
@@ -133,4 +136,4 @@ async function recordDecision(ctx, id, body) {
   return { id: app.id, status };
 }
 
-module.exports = { listCases, getCaseDetail, recordDecision, agreedWithAi, DEMO_REVIEWER };
+module.exports = { listCases, getCaseDetail, recordDecision, agreedWithAi, AGREEING_SUGGESTIONS, DEMO_REVIEWER };

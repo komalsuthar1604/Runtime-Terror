@@ -4,6 +4,7 @@ const request = require('supertest');
 const { setupTestDb } = require('../helpers/db');
 const { makeApp, tempUploadDir, STAFF_TOKEN } = require('../helpers/testApp');
 const { createStubAi } = require('../../src/services/aiClient');
+const { createFakeAi } = require('../helpers/fakeAi');
 const { CUSTOMER_MESSAGES } = require('../../src/constants');
 const { caseInput, documentPath } = require('../helpers/cases');
 
@@ -188,15 +189,44 @@ describe('POST /api/review/cases/:id/decision', () => {
   });
 
   test('decisions that agree with the AI need no reason', async () => {
-    const created = await submit(caseInput('CASE-16')); // fake AI: likely_same, needs_staff_review true
-    // REJECT counts as agreeing when the AI said needs_staff_review (original mapping).
-    const reject = await decide(created.id, { decision: 'REJECT', customer_message: 'Please visit a branch.' });
-    expect(reject.status).toBe(200);
-    expect((await detail(created.id)).decisions[0].agreed_with_ai).toBe(true);
-
-    const other = await submit(caseInput('CASE-17')); // fake AI: likely_same for "Anil Kumar"
-    const approve = await decide(other.id, { decision: 'APPROVE', customer_message: 'ok' });
+    const created = await submit(caseInput('CASE-17')); // fake AI: likely_same for "Anil Kumar"
+    const approve = await decide(created.id, { decision: 'APPROVE', customer_message: 'ok' });
     expect(approve.status).toBe(200);
+    expect((await detail(created.id)).decisions[0].agreed_with_ai).toBe(true);
+  });
+
+  test('needs_staff_review is ignored: REJECT against likely_same disagrees and needs a reason', async () => {
+    const created = await submit(caseInput('CASE-16')); // fake AI: likely_same, needs_staff_review true
+    const noReason = await decide(created.id, { decision: 'REJECT', customer_message: 'Please visit a branch.' });
+    expect(noReason.status).toBe(400);
+    expect(noReason.body.error).toEqual({ code: 'VALIDATION_ERROR', message: expect.stringMatching(/reason/) });
+
+    const ok = await decide(created.id, { decision: 'REJECT', reason: 'Old record address does not match', customer_message: 'Please visit a branch.' });
+    expect(ok.status).toBe(200);
+    expect((await detail(created.id)).decisions[0].agreed_with_ai).toBe(false);
+  });
+
+  test('REQUEST_INFO agrees only with uncertain', async () => {
+    const base = createFakeAi();
+    const uncertainAi = {
+      ...base,
+      compareRecords: async (req) => ({ ...(await base.compareRecords(req)), suggestion: 'uncertain', confidence: 'low' }),
+    };
+    const uncertainApp = makeApp({ repo: db.repo, ai: uncertainAi, env: { UPLOAD_DIR: uploads.dir } });
+    const uncertain = await submit(caseInput('CASE-08'), uncertainApp); // "S. Patel" vs "Suresh Patel"
+    expect((await decide(uncertain.id, { decision: 'REQUEST_INFO', customer_message: 'Please upload another ID.' })).status).toBe(200);
+    expect((await detail(uncertain.id)).decisions[0].agreed_with_ai).toBe(true);
+
+    const likelySame = await submit(caseInput('CASE-01')); // fake AI: likely_same
+    expect((await decide(likelySame.id, { decision: 'REQUEST_INFO', customer_message: 'x' })).status).toBe(400);
+  });
+
+  test('REJECT agrees with likely_different', async () => {
+    const input = caseInput('CASE-03');
+    input.document.name = 'Kiran Agarwal'; // fake AI: likely_different
+    const created = await submit(input);
+    expect((await decide(created.id, { decision: 'REJECT', customer_message: 'Details do not match.' })).status).toBe(200);
+    expect((await detail(created.id)).decisions[0].agreed_with_ai).toBe(true);
   });
 
   test('APPROVE against a likely_different AI suggestion needs a reason and records agreed_with_ai false', async () => {
