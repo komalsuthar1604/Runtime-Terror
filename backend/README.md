@@ -17,7 +17,7 @@ cp ../.env.example ../.env
 
 # 2. Install
 cd backend && npm install
-cd ../ai && npm install      # the AI package, once it exists (the backend runs without it, see below)
+cd ../ai && npm ci           # the AI package's own dependencies (without them real AI mode fails, see below)
 cd ../backend
 
 # 3. Database (idempotent: safe to re-run)
@@ -34,7 +34,7 @@ npm start                    # same, without watching
 | Variable | Used for | Notes |
 |---|---|---|
 | `DATABASE_URL` | the app, `db:init`, `seed` | Supabase **Session pooler** URI (IPv4). Do not add `sslmode`; SSL is always on. |
-| `TEST_DATABASE_URL` | `npm test` only | A **separate** Supabase project. Tests TRUNCATE every table. |
+| `TEST_DATABASE_URL` | `npm test` only (optional) | A **separate** Supabase project. Tests TRUNCATE every table. Leave empty to use the embedded test database. |
 | `STAFF_DEMO_TOKEN` | `/api/review/*` | Any string; staff type it in the frontend. Empty = staff endpoints locked. |
 | `AI_MODE`, `GEMINI_API_KEY`, `GEMINI_MODEL` | read by the `ai/` package | `mock` (default) or `real`. |
 | `PORT` | server port | default `4000` |
@@ -47,6 +47,9 @@ should verify Supabase's CA certificate). `?sslmode=disable` is honoured only fo
 
 ### The AI package
 
+Run `npm ci` in `ai/` first: if its dependencies are missing, mock mode still works but every real-mode call
+returns `{ ai_available: false, reason: "service_error" }` (the Gemini SDK cannot be loaded).
+
 The backend loads `../ai` (`src/services/aiClient.js`). If it is missing or fails to load, the backend
 **still runs** with stubs: uploads return `extracted: { ai_available: false, reason: "ai_package_missing" }`,
 comparisons are recorded as `AI_UNAVAILABLE` (case goes to manual review), and rule R8 (suspicious input)
@@ -56,15 +59,18 @@ the contract shape (invalid → discarded), Aadhaar numbers masked again, untrus
 ## Tests
 
 ```bash
-npm test             # everything (needs TEST_DATABASE_URL)
-npm run test:unit    # rules, validation, masking, AI client... no database needed
-npm run test:db      # API + repository tests against TEST_DATABASE_URL
+npm test             # everything: 225 tests (about 40 s with the embedded database)
+npm run test:unit    # rules, validation, masking, AI client... no database
+npm run test:db      # API + repository tests
 ```
 
-- Unit tests run without any database.
-- DB tests use `TEST_DATABASE_URL` only and **refuse to run** if it is missing or points at the same database
-  as `DATABASE_URL` (compared by host, port, user and database name). Each DB test file applies the schema,
-  TRUNCATEs all tables and seeds the existing customers. Jest runs with `--runInBand`.
+- **No setup needed:** if `TEST_DATABASE_URL` is not set, Jest starts an **embedded in-memory PostgreSQL**
+  (PGlite, with `pg_trgm`) on a free local port for the run and stops it afterwards (`tests/helpers/globalSetup.js`,
+  `globalTeardown.js`; dev dependency only, nothing written to disk).
+- **Optional real database:** set `TEST_DATABASE_URL` to a **separate** Supabase project to run the same tests
+  there. The guard **refuses to run** if it points at the same database as `DATABASE_URL` (compared by host,
+  port, user and database name). Tests never use `DATABASE_URL`.
+- Each DB test file applies the schema, TRUNCATEs all tables and seeds the existing customers. Jest runs with `--runInBand`.
 - Tests use a contract-checked fake AI (`tests/helpers/fakeAi.js`), a fixed date (2026-11-30) and a temporary upload folder.
 
 Manual lookup check (rules R9/R10): `npm run lookup -- "Sunita Devi Kumari" 1978-01-19` → `CUST-0002 "S. Devi" similarity=0.30`.
