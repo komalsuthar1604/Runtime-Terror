@@ -1,0 +1,9 @@
+.form {
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+}
+
+.form :global(.cl-rootBox), .form :global(.cl-cardBox) {
+  max-width: 100%;
+}

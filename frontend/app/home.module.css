@@ -1,0 +1,8 @@
+.hero { display: grid; gap: 2rem; align-items: center; min-height: min(32rem, 65vh); padding: 2.5rem clamp(1.25rem, 5vw, 4rem); margin: 2.25rem 0; border-radius: 22px; background: #e2eee8; border: 1px solid #cadfd4; }
+.copy h1 { max-width: 11ch; }
+.copy p { max-width: 36rem; color: #425650; font-size: 1.125rem; margin: .75rem 0 1.5rem; }
+.guide { align-self: center; padding: 1.5rem; background: white; border: 1px solid var(--line); border-radius: 14px; }
+.guide ul { padding-left: 1.25rem; margin-bottom: 0; }
+.guide li + li { margin-top: .6rem; }
+@media (min-width: 830px) { .hero { grid-template-columns: 1.7fr 1fr; } }
+
