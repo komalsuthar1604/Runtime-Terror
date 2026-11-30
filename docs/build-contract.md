@@ -28,9 +28,9 @@
 
 | Variable | Used by | Values |
 |---|---|---|
-| `DATABASE_URL` | backend | PostgreSQL connection string |
-| `DB_MODE` | backend | `memory` (default, tests/demo) or `postgres` |
-| `GEMINI_API_KEY`, `GEMINI_MODEL` | ai | Gemini key and model name |
+| `DATABASE_URL` | backend | PostgreSQL (Supabase Session pooler) connection string |
+| `TEST_DATABASE_URL` | backend tests (optional) | A **separate** Supabase project; empty = embedded test database. Must never equal `DATABASE_URL` |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | ai | Gemini key and model name (`gemini-3.5-flash-lite`). Optional fallback keys: `GEMINI_API_KEY1`, `GEMINI_API_KEY2` |
 | `AI_MODE` | ai | `mock` (default) or `real` |
 | `STAFF_DEMO_TOKEN` | backend, frontend (typed in by staff) | Any string |
 | `PORT`, `FRONTEND_ORIGIN` | backend | `4000`, `http://localhost:3000` |
@@ -123,6 +123,18 @@ Base URL: `http://localhost:4000`. Endpoints under `/api/review/` need the heade
 | `REQUEST_INFO` | `INFO_REQUESTED` |
 | `REJECT` | `REJECTED` |
 | `REACTIVATE` | `REACTIVATION_OFFERED` |
+
+Decisions are accepted only while the status is `NEEDS_REVIEW` (otherwise `400 VALIDATION_ERROR`).
+`POST /api/applications/:id/documents` is accepted only while the status is `INFO_REQUESTED` and always moves the case back to `NEEDS_REVIEW`.
+
+**`agreed_with_ai`** compares the decision with the `suggestion` of the latest AI result that has `ai_available: true` (nothing else, e.g. `needs_staff_review` is ignored):
+| `decision` | Agrees when `suggestion` is |
+|---|---|
+| `APPROVE`, `REACTIVATE` | `likely_same` or `possibly_same` |
+| `REJECT` | `likely_different` |
+| `REQUEST_INFO` | `uncertain` |
+
+No available AI result → `agreed_with_ai: null`. When it is `false`, a non-empty `reason` is required (`400 VALIDATION_ERROR` otherwise).
 
 **Reason tags:** `NAME_MISMATCH`, `ADDRESS_MISMATCH`, `ADDRESS_PROOF`, `POSSIBLE_EXISTING_CUSTOMER`, `EXISTING_CUSTOMER`, `RULE_FAILED`, `SUSPICIOUS_INPUT`, `AI_UNAVAILABLE`, `EXTRACTION_CORRECTED` (customer changed an AI-extracted field), `MANUAL_ENTRY` (no upload or extraction failed)
 
@@ -228,6 +240,13 @@ await compareRecords({
 })
 // -> AIResult
 ```
+
+`rule_results` sent by the backend (booleans only — never ID numbers or the DOB itself):
+| `compared_record.type` | `rule_results` |
+|---|---|
+| `DOCUMENT` | `{ dob_match }` |
+| `ADDRESS_PROOF` | `{ dob_match, address_proof_type_accepted, bill_recent_enough }` |
+| `EXISTING_CUSTOMER` | `{ dob_match: true, pan_match }` — `pan_match` is `true`, `false`, or `null` when the old record has no PAN |
 
 **ExtractionResult** — when extraction worked:
 ```json
