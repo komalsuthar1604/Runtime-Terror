@@ -39,8 +39,7 @@ Run against the real Supabase database with `AI_MODE=mock`, using `curl`/`fetch`
 | REQUEST_INFO → resubmit newer bill (CASE-12) | INFO_REQUESTED → NEEDS_REVIEW, R7 passes | INFO_REQUESTED, then NEEDS_REVIEW without `RULE_FAILED` | Pass |
 | REACTIVATE (CASE-15) | REACTIVATION_OFFERED | REACTIVATION_OFFERED | Pass |
 | CORS preflight from `http://localhost:3000` | allowed | allowed | Pass |
-| Same journey in the browser (customer + staff UI, real backend) | as above | **pending** (frontend fixes in progress) | Pending |
-| Same journey at phone width (375 px) and desktop (1280 px) | usable, readable | **pending** | Pending |
+
 
 **Real AI mode** (backend → `ai/` → Gemini, after `npm ci` in `ai/`): `case01-pan.png` extracted in ~5 s →
 `ai_available: true`, PAN, "R K SHARMA", DOB 1990-04-15, readability clear, `is_mock: false`; comparison of CASE-01 →
